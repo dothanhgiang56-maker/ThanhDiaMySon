@@ -1,0 +1,2050 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Thánh địa Mỹ Sơn — Quần thể Tháp B · C · D (3D)</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1b1612;
+      font-family: 'Be Vietnam Pro', sans-serif;
+      color: #F4EAD8;
+    }
+
+    .font-heritage {
+      font-family: 'Playfair Display', serif;
+    }
+
+    /* Giao diện kính mờ phong cách di sản */
+    .glass-panel {
+      background: linear-gradient(145deg, rgba(28, 21, 16, 0.84), rgba(16, 12, 9, 0.90));
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(208, 168, 92, 0.36);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(238, 206, 140, 0.14);
+    }
+
+    .ui-btn {
+      background: rgba(36, 26, 19, 0.78);
+      border: 1px solid rgba(208, 168, 92, 0.32);
+      color: #F0E4CE;
+      transition: all 0.2s ease;
+    }
+
+    .ui-btn:hover {
+      background: rgba(166, 62, 36, 0.48);
+      border-color: #E8C784;
+      color: #FFFFFF;
+      transform: translateY(-1px);
+    }
+
+    .ui-btn.active {
+      background: linear-gradient(135deg, #A83E24, #7A2714);
+      border-color: #E8C784;
+      color: #FFFFFF;
+      box-shadow: 0 0 12px rgba(168, 62, 36, 0.55);
+    }
+
+    /* Nhãn nổi 3D */
+    .label-3d {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      cursor: pointer;
+      z-index: 12;
+      transition: opacity 0.2s ease;
+    }
+
+    .label-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(20, 14, 10, 0.78);
+      border: 1px solid rgba(224, 186, 112, 0.65);
+      color: #FAF0DC;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(4px);
+    }
+
+    .label-pill:hover {
+      background: #A83E24;
+      border-color: #FFE0A3;
+      transform: scale(1.06);
+    }
+
+    .label-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #E8C784;
+    }
+
+    /* Ẩn giao diện toàn màn hình */
+    .hud-el {
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+    body.hud-hidden .hud-el {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(6px);
+    }
+    body.hud-hidden #labels-layer {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(208, 168, 92, 0.45);
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Màn hình tải -->
+  <div id="loader" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#18120E] text-center px-6 transition-opacity duration-700">
+    <div class="w-12 h-12 rounded-full border-2 border-[#D0A85C]/30 border-t-[#D0A85C] animate-spin mb-4"></div>
+    <p class="text-[11px] uppercase tracking-[0.28em] text-[#D0A85C] mb-1.5">Di sản Văn hóa Thế giới • Quảng Nam</p>
+    <h1 class="font-heritage text-2xl sm:text-3xl font-bold text-[#FAF0DC]">Thánh địa Mỹ Sơn — Quần thể B · C · D</h1>
+    <p class="text-xs text-[#BDA98E] mt-2">Đang tái hiện kiến trúc gạch cổ, sân đất son và thung lũng rừng nhiệt đới...</p>
+  </div>
+
+  <!-- Khung Canvas 3D -->
+  <div id="canvas-wrap" class="fixed inset-0 w-full h-full"></div>
+
+  <!-- Lớp nhãn công trình 3D -->
+  <div id="labels-layer" class="fixed inset-0 pointer-events-none overflow-hidden z-10"></div>
+
+  <!-- Nút Ẩn/Hiện giao diện luôn khả dụng -->
+  <button id="btn-hud" class="fixed top-3 right-3 z-40 ui-btn rounded-xl px-3 py-2 text-xs font-semibold flex items-center gap-1.5 shadow-lg">
+    <span>👁️</span>
+    <span id="hud-label" class="hidden sm:inline">Ẩn giao diện</span>
+  </button>
+
+  <!-- THANH TIÊU ĐỀ & CÔNG CỤ TRÊN CÙNG -->
+  <header class="hud-el fixed top-3 left-3 right-16 sm:right-36 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Biểu trưng tiêu đề -->
+    <div class="glass-panel rounded-2xl px-4 py-2 pointer-events-auto flex items-center gap-3">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#A83E24] to-[#6A2010] border border-[#E8C784]/60 flex items-center justify-center text-base">
+        🏛️
+      </div>
+      <div>
+        <h1 class="font-heritage text-sm sm:text-base font-bold text-[#FAF0DC] leading-tight">
+          Thánh địa Mỹ Sơn — Quần thể Tháp B · C · D
+        </h1>
+        <p class="text-[11px] text-[#D0A85C]">Tái hiện 3D sát ảnh thực địa • Văn minh Chăm Pa</p>
+      </div>
+    </div>
+
+    <!-- Nhóm điều khiển ánh sáng & tùy chọn -->
+    <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+      <div class="glass-panel rounded-xl p-1 flex items-center gap-1">
+        <button data-mood="afternoon" class="mood-btn ui-btn active rounded-lg px-2.5 py-1.5 text-xs font-medium">
+          ☀️ <span class="hidden md:inline">Nắng chiều (Như ảnh)</span>
+        </button>
+        <button data-mood="sunset" class="mood-btn ui-btn rounded-lg px-2.5 py-1.5 text-xs font-medium">
+          🌅 <span class="hidden md:inline">Hoàng hôn</span>
+        </button>
+        <button data-mood="dawn" class="mood-btn ui-btn rounded-lg px-2.5 py-1.5 text-xs font-medium">
+          🌫️ <span class="hidden md:inline">Bình minh</span>
+        </button>
+      </div>
+
+      <button id="btn-labels" class="ui-btn active rounded-xl px-3 py-2 text-xs font-semibold">
+        🏷️ <span class="hidden sm:inline">Nhãn công trình</span>
+      </button>
+
+      <button id="btn-visitors" class="ui-btn rounded-xl px-3 py-2 text-xs font-semibold" title="Bật/tắt du khách tham quan để cảm nhận tỷ lệ">
+        🚶 <span class="hidden sm:inline">Du khách</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- BẢNG THÔNG TIN CÔNG TRÌNH KHI CLICK -->
+  <aside id="info-card" class="hud-el fixed top-20 right-3 z-30 w-[calc(100%-24px)] sm:w-80 md:w-96 max-h-[calc(100vh-145px)] glass-panel rounded-2xl overflow-hidden flex flex-col transition-all duration-300 translate-x-[120%] opacity-0 pointer-events-none">
+    <div class="px-4 py-3 bg-gradient-to-r from-[#A83E24]/45 to-transparent border-b border-[#D0A85C]/30 flex items-start justify-between gap-2">
+      <div>
+        <span id="info-type" class="text-[10px] font-bold uppercase tracking-widest text-[#E8C784]">KALAN • THẾ KỶ X</span>
+        <h2 id="info-name" class="font-heritage text-lg font-bold text-[#FFF8EB] leading-snug">Tháp chính B1</h2>
+      </div>
+      <button id="btn-close-info" class="text-[#E8C784] hover:text-white text-base px-2 py-0.5 rounded-lg hover:bg-white/10">✕</button>
+    </div>
+    <div id="info-content" class="p-4 overflow-y-auto custom-scroll space-y-3 text-xs sm:text-sm leading-relaxed text-[#EBDEC9]"></div>
+  </aside>
+
+  <!-- THANH GÓC NHÌN CAMERA PHÍA DƯỚI -->
+  <nav class="hud-el fixed bottom-3 left-3 right-3 z-20 flex justify-center pointer-events-none">
+    <div class="glass-panel rounded-2xl px-2 py-1.5 flex items-center gap-1.5 overflow-x-auto custom-scroll max-w-full pointer-events-auto">
+      <button data-cam="drone" class="cam-btn ui-btn active rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap">🚁 Góc ảnh gốc (Flycam)</button>
+      <button data-cam="groupB" class="cam-btn ui-btn rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap">🏛️ Khu B (B1 · B5 · B3)</button>
+      <button data-cam="groupC" class="cam-btn ui-btn rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap">🧱 Khu C (C1 · C2 · C3)</button>
+      <button data-cam="mandapa" class="cam-btn ui-btn rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap">🏚️ Nhà dài D1 · D2</button>
+      <button data-cam="walk" class="cam-btn ui-btn rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap">🚶 Góc nhìn đi bộ</button>
+    </div>
+  </nav>
+
+  <!-- ===================================================================== -->
+  <!-- MÃ NGUỒN THREE.JS 3D TÁI HIỆN CHÍNH XÁC QUẦN THỂ B - C - D            -->
+  <!-- ===================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // ---------------------------------------------------------------------
+      // 1. DỮ LIỆU THÔNG TIN TỪNG CÔNG TRÌNH (THEO TỌA ĐỘ THỰC ĐỊA)
+      // ---------------------------------------------------------------------
+      const STRUCTURES = {
+        D1: {
+          id: 'D1', code: 'D1', name: 'Nhà dài D1 (Mandapa Khu B)',
+          type: 'MANDAPA • THẾ KỶ X–XI',
+          labelPos: [8, 7.2, -19],
+          desc: 'Nhà tĩnh tâm hình chữ nhật dài bằng gạch nung đỏ với hệ thống cột ốp dọc tường, đầu hồi giật cấp và cửa vòm sâu.',
+          note: 'Hiện được lợp mái tôn bảo tồn màu nâu rỉ – xám bạc đặc trưng nhằm che mưa nắng cho các hiện vật điêu khắc trưng bày bên trong.'
+        },
+        D2: {
+          id: 'D2', code: 'D2', name: 'Nhà dài D2 (Mandapa Khu C)',
+          type: 'MANDAPA • THẾ KỶ X–XI',
+          labelPos: [-11.5, 7.2, -17.5],
+          desc: 'Công trình song sinh với D1, nằm song song bên Khu C với mặt tiền đầu hồi vòm gạch hướng thẳng về tháp cổng C2.',
+          note: 'Là nơi các tu sĩ và hoàng tộc Chăm Pa dừng chân, chuẩn bị lễ vật trước khi tiến vào không gian hành lễ chính của Khu C.'
+        },
+        B1: {
+          id: 'B1', code: 'B1', name: 'Tháp chính B1 (Nền móng phủ cỏ)',
+          type: 'KALAN CHÍNH • THẾ KỶ XI',
+          labelPos: [14, 5.2, 11],
+          desc: 'Kalan trung tâm đồ sộ nhất Khu B thờ thần Bhadresvara (hóa thân thần Shiva). Phần thân trên đã sụp đổ, để lại khối đế gạch – đá sa thạch giật cấp phủ đầy cỏ xanh tươi.',
+          note: 'Chính giữa lòng tháp vẫn còn nguyên sàn cát sáng và bệ thờ Linga – Yoni bằng đá sa thạch xám cổ kính.'
+        },
+        B2: {
+          id: 'B2', code: 'B2', name: 'Tháp cổng B2 (Gopura Khu B)',
+          type: 'GOPURA • THẾ KỶ X',
+          labelPos: [5, 6.2, -1.5],
+          desc: 'Tháp cổng hình vuông có hai cửa thông nhau theo trục hành lễ. Phần mái đã sụp mở lộ rõ 4 bức tường gạch dày cổ kính bao quanh khoảng trống bên trong.',
+          note: 'Đóng vai trò ranh giới tâm linh dẫn từ sân nhà dài D1 bước vào nội khu thờ tự B1.'
+        },
+        B3: {
+          id: 'B3', code: 'B3', name: 'Tháp B3 (Tháp nhiều tầng bên phải)',
+          type: 'KALAN PHỤ • THẾ KỶ X',
+          labelPos: [28, 13.8, 18.5],
+          desc: 'Ngọn tháp gạch cao thanh thoát còn bảo tồn rất tốt gần bìa rừng phía Đông, nổi bật với 3 tầng mái thu nhỏ dần và các tháp góc tinh xảo.',
+          note: 'Là một trong những công trình giữ được dáng vóc cổ kính hoàn chỉnh nhất của Khu B.'
+        },
+        B4: {
+          id: 'B4', code: 'B4', name: 'Phế tích B4',
+          type: 'THÁP PHỤ • THẾ KỶ X',
+          labelPos: [23, 4.4, 7.5],
+          desc: 'Khối phế tích gạch đỏ sụp đổ nằm sát sườn tháp chính B1, tạo nên nét trầm mặc rêu phong đặc trưng của khu di tích.',
+          note: 'Từng là tháp phụ thờ các vị thần bảo hộ phương hướng trong tổng thể quy hoạch núi Meru.'
+        },
+        B5: {
+          id: 'B5', code: 'B5', name: 'Tháp B5 (Kosagrha mái cong hình thuyền)',
+          type: 'KOSAGRHA • THẾ KỶ X',
+          labelPos: [24.5, 14.0, -7.5],
+          desc: 'Công trình biểu tượng còn nguyên vẹn bậc nhất tại Mỹ Sơn với mái vòm gạch cong hình thuyền / yên ngựa độc đáo, vách tường có cột ốp và vòm cửa giả tinh tế.',
+          note: 'Đóng vai trò là nhà kho linh thiêng (Hỏa tháp) cất giữ tế khí, vương miện và lễ vật dâng thần Shiva.'
+        },
+        B6: {
+          id: 'B6', code: 'B6', name: 'Đền nhỏ B6',
+          type: 'THÁP PHỤ • THẾ KỶ X',
+          labelPos: [12.5, 5.5, -6.5],
+          desc: 'Ngôi đền gạch vuông nhỏ nằm giữa sân cát giữa D1 và B5 với phần mái trên đã gãy vỡ tự nhiên theo thời gian.',
+          note: 'Thờ các linh vật và thần phụ trợ bảo vệ trục hành lễ của Khu B.'
+        },
+        B7: {
+          id: 'B7', code: 'B7', name: 'Tháp nhỏ B7',
+          type: 'THÁP PHỤ • THẾ KỶ X',
+          labelPos: [16.5, 6.4, -7.5],
+          desc: 'Ngọn tháp gạch mảnh mai đứng sát cạnh B6, giữ được chiều cao nổi bật giữa khoảng sân đất son.',
+          note: 'Góp phần tạo nên nhịp điệu kiến trúc dày đặc và hài hòa của quần thể Khu B.'
+        },
+        C1: {
+          id: 'C1', code: 'C1', name: 'Tháp chính C1 (Kalan Khu C)',
+          type: 'KALAN CHÍNH • THẾ KỶ VIII–X',
+          labelPos: [-15.5, 13.5, 13.5],
+          desc: 'Ngọn tháp gạch nguyên vẹn đồ sộ nhất nửa dưới quần thể, nổi bật với tường dày giật cấp, tiền sảnh nhô dài về hướng C2 và bộ mái gạch lớn uy nghi.',
+          note: 'Thờ thần Shiva dưới hình tượng nhân thần (tượng đứng) — một điểm khác biệt thú vị so với biểu tượng Linga – Yoni ở Khu B.'
+        },
+        C2: {
+          id: 'C2', code: 'C2', name: 'Tháp cổng C2 (Gopura Khu C)',
+          type: 'GOPURA • THẾ KỶ IX–X',
+          labelPos: [-10.5, 8.2, -5.5],
+          desc: 'Tháp cổng hình vuông thanh mảnh đứng thẳng hàng ngay trước mặt tiền nhà dài D2, có cửa vòm mở thông hai phía.',
+          note: 'Dẫn lối trực tiếp từ khu vực nhà dài D2 tiến vào sân hành lễ của tháp chính C1.'
+        },
+        C3: {
+          id: 'C3', code: 'C3', name: 'Tháp C3 (Kosagrha Khu C)',
+          type: 'KOSAGRHA • THẾ KỶ X',
+          labelPos: [-4.2, 9.0, 1.8],
+          desc: 'Ngôi đền gạch hình chữ nhật bảo tồn tốt nằm sát bức tường ngăn trung tâm, có hệ thống cột ốp nhịp nhàng và tầng mái thu nhỏ phía trên.',
+          note: 'Từng là nơi lưu giữ lễ khí phục vụ các đại lễ hoàng gia tại Khu C.'
+        },
+        C4: {
+          id: 'C4', code: 'C4', name: 'Phế tích nền móng C4',
+          type: 'THÁP PHỤ • THẾ KỶ IX–X',
+          labelPos: [-26, 2.8, -3],
+          desc: 'Nền móng gạch hình vuông thấp nằm trên thảm cỏ xanh phía ngoài Khu C, lòng tháp lộ nền đất và cỏ.',
+          note: 'Minh chứng cho vòng tháp phụ từng bao quanh bảo vệ tháp chính C1.'
+        },
+        C5: {
+          id: 'C5', code: 'C5', name: 'Phế tích tường gạch C5',
+          type: 'THÁP PHỤ • THẾ KỶ IX–X',
+          labelPos: [-27, 3.6, 7.5],
+          desc: 'Cụm tường gạch vỡ hình chữ U đứng trầm mặc trên bãi cỏ xanh bên trái tháp C1.',
+          note: 'Các mảng gạch nung vẫn giữ nguyên độ kết dính đặc trưng dù đã trải qua hơn một thiên niên kỷ.'
+        },
+        C6: {
+          id: 'C6', code: 'C6', name: 'Phế tích nền móng C6',
+          type: 'THÁP PHỤ • THẾ KỶ IX–X',
+          labelPos: [-30, 3.0, 14.5],
+          desc: 'Chân đế gạch vuông đổ nát nằm ở góc ngoài cùng bên trái của Khu C.',
+          note: 'Nằm liền kề lối đi tham quan lát cát kéo dài từ khu rừng cửa vào.'
+        },
+        WALL: {
+          id: 'WALL', code: 'Tường ngăn', name: 'Tường bao ngăn cách Khu B – C',
+          type: 'TƯỜNG GẠCH CỔ • THẾ KỶ X',
+          labelPos: [0, 2.2, 6],
+          desc: 'Bức tường gạch nung thấp chạy thẳng tắp ngăn cách hai không gian thờ tự Khu B và Khu C, có hai lối mở nhỏ thông qua lại.',
+          note: 'Dọc hai bên chân tường là hàng dài các khối đá sa thạch chạm khắc, chân cột và mảnh kiến trúc cổ được xếp ngay ngắn.'
+        }
+      };
+
+      const CAM_PRESETS = {
+        drone:   { pos: [-54, 62, 54],  target: [2, 0, 2] },
+        groupB:  { pos: [-8, 28, 36],   target: [17, 3, 4] },
+        groupC:  { pos: [-38, 24, 34],  target: [-12, 3, 6] },
+        mandapa: { pos: [-32, 22, -32], target: [-2, 2.5, -16] },
+        walk:    { pos: [-3.5, 2.3, -12], target: [8, 3.2, 8] }
+      };
+
+      // ---------------------------------------------------------------------
+      // 2. KHỞI TẠO SCENE, CAMERA, RENDERER & ORBITCONTROLS
+      // ---------------------------------------------------------------------
+      const wrap = document.getElementById('canvas-wrap');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x9cb38e);
+      scene.fog = new THREE.FogExp2(0x8ea37e, 0.0032);
+
+      const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.4, 360);
+      camera.position.set(-54, 62, 54);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.06;
+      wrap.appendChild(renderer.domElement);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.maxPolarAngle = Math.PI * 0.48;
+      controls.minDistance = 8;
+      controls.maxDistance = 130;
+      controls.target.set(2, 0, 2);
+
+      // ---------------------------------------------------------------------
+      // 3. ÁNH SÁNG NẮNG CHIỀU ẤM (KHỚP HƯỚNG BÓNG ĐỔ TRONG ẢNH GỐC)
+      // ---------------------------------------------------------------------
+      const hemiLight = new THREE.HemisphereLight(0xfff4d9, 0x3f4f2b, 0.68);
+      scene.add(hemiLight);
+
+      // Mặt trời ở (-65, 78, -25) chiếu đổ bóng về phía (+X, +Z) giống ảnh chụp!
+      const sunLight = new THREE.DirectionalLight(0xffe1a8, 1.95);
+      sunLight.position.set(-65, 78, -25);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 1024;
+      sunLight.shadow.mapSize.height = 1024;
+      sunLight.shadow.camera.near = 15;
+      sunLight.shadow.camera.far = 220;
+      const sBound = 68;
+      sunLight.shadow.camera.left = -sBound;
+      sunLight.shadow.camera.right = sBound;
+      sunLight.shadow.camera.top = sBound;
+      sunLight.shadow.camera.bottom = -sBound;
+      sunLight.shadow.bias = -0.0007;
+      scene.add(sunLight);
+
+      // ---------------------------------------------------------------------
+      // 4. CHẤT LIỆU PROCEDURAL CỔ KÍNH (KHÔNG PHỤ THUỘC URL NGOÀI)
+      // ---------------------------------------------------------------------
+      function makeBrickTextures(mossLevel = 0.25, darkness = 0) {
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 512;
+        const ctx = c.getContext('2d');
+
+        // Nền đất nung cổ
+        ctx.fillStyle = `rgb(${112 - darkness}, ${73 - darkness * 0.5}, ${54 - darkness * 0.3})`;
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Các lớp gạch Chăm mỏng xếp khít
+        const rows = 32;
+        const rh = 512 / rows;
+        for (let r = 0; r < rows; r++) {
+          const ox = (r % 2) * 32;
+          for (let col = -1; col < 10; col++) {
+            const x = col * 64 + ox;
+            const y = r * rh;
+            const d = (Math.random() - 0.5) * 28;
+            const R = Math.max(45, Math.min(190, 122 - darkness + d));
+            const G = Math.max(28, Math.min(140, 76 - darkness * 0.5 + d * 0.55));
+            const B = Math.max(20, Math.min(110, 56 - darkness * 0.3 + d * 0.4));
+            ctx.fillStyle = `rgb(${R | 0},${G | 0},${B | 0})`;
+            ctx.fillRect(x + 0.5, y + 0.5, 63, rh - 0.8);
+          }
+        }
+
+        // Vệt nước mưa & sạm khói thời gian theo chiều dọc
+        for (let i = 0; i < 60; i++) {
+          const sx = Math.random() * 512;
+          const sw = 4 + Math.random() * 18;
+          const grad = ctx.createLinearGradient(0, 0, 0, 512);
+          grad.addColorStop(0, 'rgba(24, 16, 12, 0.34)');
+          grad.addColorStop(0.5, 'rgba(28, 18, 12, 0.14)');
+          grad.addColorStop(1, 'rgba(20, 14, 10, 0.32)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(sx, 0, sw, 512);
+        }
+
+        // Mảng rêu phong cổ kính
+        const mossCount = Math.floor(mossLevel * 90);
+        for (let i = 0; i < mossCount; i++) {
+          const mx = Math.random() * 512;
+          const my = Math.random() * 512;
+          const mr = 6 + Math.random() * 24;
+          const g = ctx.createRadialGradient(mx, my, 1, mx, my, mr);
+          g.addColorStop(0, 'rgba(66, 92, 36, 0.52)');
+          g.addColorStop(1, 'rgba(66, 92, 36, 0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
+        }
+
+        const map = new THREE.CanvasTexture(c);
+        map.wrapS = map.wrapT = THREE.RepeatWrapping;
+        map.repeat.set(1.5, 1.5);
+        return map;
+      }
+
+      function makeSandstoneTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#9C8E78';
+        ctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 2400; i++) {
+          const v = (Math.random() - 0.5) * 38;
+          ctx.fillStyle = `rgba(${145 + v}, ${134 + v}, ${114 + v}, 0.4)`;
+          ctx.fillRect(Math.random() * 256, Math.random() * 256, 2.5, 2.5);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      // Layered stone grain, angular fractures and chipped highlights.
+      function makeCrackedRockTexture() {
+        const size = 512;
+        const c = document.createElement('canvas');
+        c.width = c.height = size;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#696963';
+        ctx.fillRect(0, 0, size, size);
+
+        // Contrasting mineral patches keep the gray stone readable at a distance.
+        for (let i = 0; i < 190; i++) {
+          const x = Math.random() * size;
+          const y = Math.random() * size;
+          const radius = 18 + Math.random() * 72;
+          const light = Math.random() > 0.5;
+          const patch = ctx.createRadialGradient(x, y, 1, x, y, radius);
+          patch.addColorStop(0, light ? 'rgba(235, 232, 220, 0.38)' : 'rgba(20, 21, 20, 0.42)');
+          patch.addColorStop(1, 'rgba(90, 88, 81, 0)');
+          ctx.fillStyle = patch;
+          ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+        }
+
+        // Fine grain and small mineral flecks.
+        for (let i = 0; i < 11000; i++) {
+          const shade = Math.random() > 0.52 ? 240 : 18;
+          const alpha = 0.035 + Math.random() * 0.13;
+          ctx.fillStyle = `rgba(${shade}, ${shade - 3}, ${shade - 9}, ${alpha})`;
+          const radius = 0.6 + Math.random() * 3.8;
+          ctx.beginPath();
+          ctx.arc(Math.random() * size, Math.random() * size, radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Broad branching fissures remain visible on the small stones along the path.
+        for (let crack = 0; crack < 58; crack++) {
+          let x = Math.random() * size;
+          let y = Math.random() * size;
+          let angle = Math.random() * Math.PI * 2;
+          const points = [[x, y]];
+          const steps = 5 + Math.floor(Math.random() * 9);
+          for (let step = 0; step < steps; step++) {
+            angle += (Math.random() - 0.5) * 1.1;
+            x += Math.cos(angle) * (12 + Math.random() * 27);
+            y += Math.sin(angle) * (12 + Math.random() * 27);
+            points.push([x, y]);
+          }
+
+          ctx.beginPath();
+          points.forEach(([px, py], index) => index ? ctx.lineTo(px, py) : ctx.moveTo(px, py));
+          ctx.strokeStyle = 'rgba(238, 234, 219, 0.78)';
+          ctx.lineWidth = 6;
+          ctx.lineJoin = 'bevel';
+          ctx.stroke();
+          ctx.beginPath();
+          points.forEach(([px, py], index) => index ? ctx.lineTo(px, py) : ctx.moveTo(px, py));
+          ctx.strokeStyle = 'rgba(18, 19, 18, 0.96)';
+          ctx.lineWidth = 2.8;
+          ctx.stroke();
+
+          if (steps > 5) {
+            const [bx, by] = points[2 + Math.floor(Math.random() * (steps - 3))];
+            const branchX = bx + (Math.random() - 0.5) * 72;
+            const branchY = by + (Math.random() - 0.5) * 72;
+            ctx.beginPath();
+            ctx.moveTo(bx, by);
+            ctx.lineTo(branchX, branchY);
+            ctx.strokeStyle = 'rgba(18, 19, 18, 0.9)';
+            ctx.lineWidth = 2.2;
+            ctx.stroke();
+          }
+        }
+
+        // Scattered angular chips catch light like broken stone edges.
+        for (let i = 0; i < 80; i++) {
+          const x = Math.random() * size;
+          const y = Math.random() * size;
+          const w = 6 + Math.random() * 28;
+          const h = 4 + Math.random() * 16;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + w, y + (Math.random() - 0.5) * h);
+          ctx.lineTo(x + w * 0.58, y + h);
+          ctx.closePath();
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(245, 240, 222, 0.32)' : 'rgba(12, 13, 12, 0.3)';
+          ctx.fill();
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      const crackedRockTexture = makeCrackedRockTexture();
+      const crackedRockMat = new THREE.MeshStandardMaterial({
+        map: crackedRockTexture,
+        bumpMap: crackedRockTexture,
+        bumpScale: 0.22,
+        color: 0xc8c7bf,
+        roughness: 0.98,
+        metalness: 0,
+        flatShading: true
+      });
+
+      function makeRuggedRockGeometry() {
+        // Triangular facets and perturbed vertices create a chipped, irregular silhouette.
+        const geometry = new THREE.IcosahedronGeometry(1, 1);
+        const positions = geometry.attributes.position;
+        const vertices = new Map();
+
+        for (let i = 0; i < positions.count; i++) {
+          const x = positions.getX(i);
+          const y = positions.getY(i);
+          const z = positions.getZ(i);
+          const key = `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`;
+          let point = vertices.get(key);
+          if (!point) {
+            const radius = 0.84 + Math.random() * 0.32;
+            point = [
+              x * radius + (Math.random() - 0.5) * 0.08,
+              y * radius + (Math.random() - 0.5) * 0.08,
+              z * radius + (Math.random() - 0.5) * 0.08
+            ];
+            vertices.set(key, point);
+          }
+          positions.setXYZ(i, point[0], point[1], point[2]);
+        }
+
+        positions.needsUpdate = true;
+        geometry.computeVertexNormals();
+        geometry.computeBoundingSphere();
+        return geometry;
+      }
+
+      const ruggedRockGeometry = makeRuggedRockGeometry();
+
+      function addPathStones() {
+        // Approximate the visitor trail and place irregular stones along its edges.
+        const path = [[-42, 34], [-37, 20], [-34, 10], [-30, 0], [-26, -10], [-22, -22], [-16, -29], [-4, -31], [12, -32]];
+        const stones = [];
+        for (let i = 0; i < path.length - 1; i++) {
+          const [ax, az] = path[i];
+          const [bx, bz] = path[i + 1];
+          const dx = bx - ax;
+          const dz = bz - az;
+          const length = Math.hypot(dx, dz);
+          const nx = -dz / length;
+          const nz = dx / length;
+          const count = Math.max(2, Math.floor(length / 3.2));
+          for (let j = 0; j <= count; j++) {
+            const t = (j + 0.35) / (count + 0.7);
+            const side = (j + i) % 2 ? 1 : -1;
+            stones.push([
+              ax + dx * t + nx * side * (1.8 + Math.random() * 0.55),
+              az + dz * t + nz * side * (1.8 + Math.random() * 0.55)
+            ]);
+          }
+        }
+
+        stones.forEach(([x, z]) => {
+          const rock = new THREE.Mesh(ruggedRockGeometry, crackedRockMat);
+          const size = 0.42 + Math.random() * 0.58;
+          const height = size * (0.28 + Math.random() * 0.2);
+          rock.position.set(x, height + 0.02, z);
+          rock.scale.set(size * (0.82 + Math.random() * 0.58), height, size * (0.76 + Math.random() * 0.62));
+          rock.rotation.set((Math.random() - 0.5) * 0.34, Math.random() * Math.PI, (Math.random() - 0.5) * 0.32);
+          rock.castShadow = true;
+          rock.receiveShadow = true;
+          scene.add(rock);
+        });
+      }
+      
+
+      function makeCorrugatedRoofTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 512;
+        const ctx = c.getContext('2d');
+
+        // Nền mái tôn bảo tồn màu rỉ sét nâu đỏ & xám bạc
+        ctx.fillStyle = '#9D5B42';
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Các sóng tôn chạy dọc
+        for (let x = 0; x < 512; x += 8) {
+          ctx.fillStyle = 'rgba(255, 250, 244, 0.35)';
+          ctx.fillRect(x, 0, 3, 512);
+          ctx.fillStyle = 'rgba(48, 22, 14, 0.32)';
+          ctx.fillRect(x + 4, 0, 3, 512);
+        }
+
+        // Các mảng sáng bạc & vệt gỉ nâu đỏ loang tự nhiên như ảnh chụp D1, D2
+        for (let i = 0; i < 42; i++) {
+          const rx = Math.random() * 512;
+          const ry = Math.random() * 512;
+          const rw = 28 + Math.random() * 90;
+          const rh = 40 + Math.random() * 140;
+          ctx.fillStyle = Math.random() > 0.45
+            ? 'rgba(218, 212, 206, 0.42)' // Tôn sáng bạc
+            : 'rgba(138, 52, 30, 0.45)';  // Tôn gỉ đỏ nâu
+          ctx.fillRect(rx, ry, rw, rh);
+        }
+
+        // Đường ghép tấm ngang
+        for (let y = 128; y < 512; y += 128) {
+          ctx.fillStyle = 'rgba(30, 18, 12, 0.45)';
+          ctx.fillRect(0, y, 512, 3);
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      function makeLushGrassTopTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#6A9A28';
+        ctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 900; i++) {
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(128, 175, 42, 0.45)' : 'rgba(54, 88, 20, 0.4)';
+          ctx.beginPath();
+          ctx.arc(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      const brickTex = makeBrickTextures(0.22, 0);
+      const darkBrickTex = makeBrickTextures(0.45, 22);
+      const sandstoneTex = makeSandstoneTexture();
+
+      const brickMat = new THREE.MeshStandardMaterial({
+        map: brickTex, bumpMap: brickTex, bumpScale: 0.12, roughness: 0.9, metalness: 0.03
+      });
+      const darkBrickMat = new THREE.MeshStandardMaterial({
+        map: darkBrickTex, bumpMap: darkBrickTex, bumpScale: 0.15, roughness: 0.94, metalness: 0.02
+      });
+      const sandstoneMat = new THREE.MeshStandardMaterial({
+        map: sandstoneTex, bumpMap: sandstoneTex, bumpScale: 0.08, roughness: 0.86, metalness: 0.04
+      });
+      const roofMetalMat = new THREE.MeshStandardMaterial({
+        map: makeCorrugatedRoofTexture(), roughness: 0.58, metalness: 0.35
+      });
+      const grassTopMat = new THREE.MeshStandardMaterial({
+        map: makeLushGrassTopTexture(), roughness: 0.92
+      });
+      const darkPortalMat = new THREE.MeshStandardMaterial({ color: 0x17100c, roughness: 1.0, side: THREE.DoubleSide });
+      const sandFloorMat = new THREE.MeshStandardMaterial({ color: 0xA8613E, roughness: 0.96 });
+
+      // Surface-only texture avoids repeating a fake brick grid on each real brick.
+      function makeAgedBrickSurfaceTexture() {
+        const c = document.createElement('canvas');
+        c.width = c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#79634E';
+        ctx.fillRect(0, 0, 128, 128);
+        for (let i = 0; i < 2600; i++) {
+          const v = 0.04 + Math.random() * 0.2;
+          ctx.fillStyle = Math.random() > 0.5
+            ? `rgba(210, 179, 139, ${v})`
+            : `rgba(35, 29, 22, ${v})`;
+          const size = 1 + Math.random() * 3;
+          ctx.fillRect(Math.random() * 128, Math.random() * 128, size, size);
+        }
+        for (let i = 0; i < 24; i++) {
+          const x = Math.random() * 128;
+          const width = 2 + Math.random() * 9;
+          const stain = ctx.createLinearGradient(x, 0, x + width, 128);
+          stain.addColorStop(0, 'rgba(34, 28, 22, 0.3)');
+          stain.addColorStop(0.45, 'rgba(46, 38, 28, 0.13)');
+          stain.addColorStop(1, 'rgba(34, 28, 22, 0)');
+          ctx.fillStyle = stain;
+          ctx.fillRect(x, 0, width, 128);
+        }
+        for (let i = 0; i < 12; i++) {
+          const x = Math.random() * 128;
+          const y = 72 + Math.random() * 56;
+          const radius = 4 + Math.random() * 13;
+          const moss = ctx.createRadialGradient(x, y, 1, x, y, radius);
+          moss.addColorStop(0, 'rgba(74, 84, 48, 0.42)');
+          moss.addColorStop(1, 'rgba(74, 84, 48, 0)');
+          ctx.fillStyle = moss;
+          ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+        }
+        const texture = new THREE.CanvasTexture(c);
+        texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+        return texture;
+      }
+
+      const agedBrickTexture = makeAgedBrickSurfaceTexture();
+      const agedBrickMat = new THREE.MeshStandardMaterial({
+        color: 0xb5a58e,
+        map: agedBrickTexture,
+        roughness: 0.96,
+        metalness: 0,
+        bumpMap: agedBrickTexture,
+        bumpScale: 0.08
+      });
+      const agedBrickAccentMat = new THREE.MeshStandardMaterial({
+        color: 0x96836c,
+        map: agedBrickTexture,
+        roughness: 0.98,
+        metalness: 0,
+        bumpMap: agedBrickTexture,
+        bumpScale: 0.08
+      });
+
+      // Individual, slightly varied brick units with staggered joints.
+      // One InstancedMesh per wall keeps draw calls low even for large structures.
+      function buildBrickWall(width, height, depth, material = agedBrickMat) {
+        const brickWidth = 0.078;
+        const courseHeight = 0.35;
+        const gapX = 0.0035;
+        const gapY = 0.035;
+        const rows = Math.max(1, Math.ceil(height / courseHeight));
+        // Limit depth layers: long building volumes do not need hundreds of tiny brick instances.
+        const depthCourses = Math.min(8, Math.max(1, Math.ceil(depth / 0.78)));
+        const maxPerRow = Math.ceil(width / brickWidth) + 4;
+        const mesh = new THREE.InstancedMesh(
+          new THREE.BoxGeometry(1, 1, 1), material, rows * maxPerRow * depthCourses
+        );
+        const dummy = new THREE.Object3D();
+        const tint = new THREE.Color();
+        let index = 0;
+
+        for (let row = 0; row < rows; row++) {
+          const y = -height / 2 + (row + 0.5) * (height / rows);
+          const rowHeight = height / rows;
+          const rowDepthOffset = row % 2 ? depth / depthCourses * 0.5 : 0;
+          for (let x = -width / 2 - brickWidth; x < width / 2 + brickWidth; x += brickWidth) {
+            const actualX = x + brickWidth * 0.5;
+            const left = Math.max(-width / 2, actualX - brickWidth * (0.48 + Math.random() * 0.035));
+            const right = Math.min(width / 2, actualX + brickWidth * (0.48 + Math.random() * 0.035));
+            const brickW = right - left - gapX;
+            const brickH = rowHeight - gapY - Math.random() * 0.025;
+            if (brickW < brickWidth * 0.3 || brickH < 0.1) continue;
+
+            for (let segment = 0; segment < depthCourses; segment++) {
+              const segmentLength = depth / depthCourses;
+              const brickD = Math.max(0.02, segmentLength - 0.018 - Math.random() * 0.012);
+              dummy.position.set(
+                (left + right) / 2 + (Math.random() - 0.5) * 0.006,
+                y + (Math.random() - 0.5) * 0.012,
+                -depth / 2 + (segment + 0.5) * segmentLength + rowDepthOffset + (Math.random() - 0.5) * 0.008
+              );
+              dummy.rotation.set(0, (Math.random() - 0.5) * 0.012, 0);
+              dummy.scale.set(brickW, brickH, brickD);
+              dummy.updateMatrix();
+              mesh.setMatrixAt(index, dummy.matrix);
+
+              tint.setHSL(0.04 + Math.random() * 0.03, 0.27 + Math.random() * 0.15, 0.32 + Math.random() * 0.12);
+              mesh.setColorAt(index, tint);
+              index++;
+            }
+          }
+        }
+
+        mesh.count = index;
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        return mesh;
+      }
+
+      // ---------------------------------------------------------------------
+      // 5. MẶT ĐẤT 2048x2048 VẼ SÁT 1-1 SÂN CÁT SON, THẢM CỎ & LỐI ĐI
+      // ---------------------------------------------------------------------
+      function createSanctuaryGroundTexture() {
+        const size = 2048;
+        const c = document.createElement('canvas');
+        c.width = size; c.height = size;
+        const ctx = c.getContext('2d');
+
+        // Chuyển tọa độ thế giới (-80..+80) sang pixel (0..2048)
+        const wx = x => ((x + 80) / 160) * size;
+        const wz = z => ((z + 80) / 160) * size;
+        const ws = len => (len / 160) * size;
+
+        // 1) Nền cỏ xanh nhiệt đới tươi sáng
+        ctx.fillStyle = '#6D982B';
+        ctx.fillRect(0, 0, size, size);
+
+        // Hạt cỏ loang tự nhiên (vàng xanh nắng & xanh rêu)
+        for (let i = 0; i < 4500; i++) {
+          const px = Math.random() * size;
+          const py = Math.random() * size;
+          const r = 6 + Math.random() * 34;
+          ctx.fillStyle = Math.random() > 0.45
+            ? 'rgba(128, 168, 42, 0.22)'
+            : 'rgba(54, 86, 22, 0.20)';
+          ctx.beginPath();
+          ctx.arc(px, py, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Hàm vẽ các khoảng sân đất đỏ son
+        function paintSandPoly(pts, color = '#A94E32') {
+          ctx.save();
+          ctx.fillStyle = color;
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 22;
+          ctx.beginPath();
+          pts.forEach(([x, z], idx) => {
+            if (idx === 0) ctx.moveTo(wx(x), wz(z));
+            else ctx.lineTo(wx(x), wz(z));
+          });
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 2) Sân cát son Khu B (giữa D1, tường ngăn, B2, B6/B7, B5, B1, B3)
+        paintSandPoly([
+          [0, -25], [14, -27], [15, -13], [29, -14], [32, 0],
+          [34, 16], [31, 27], [18, 30], [15, 21], [2, 22], [0, 20]
+        ], '#A94E32');
+
+        // 3) Sân cát son Khu C (quanh D2, C2, C3, C1 và quảng trường nắng phía +Z của C1)
+        paintSandPoly([
+          [-16, -24], [0, -24], [0, 25], [-10, 32], [-24, 29],
+          [-24, 10], [-19, -2], [-17, -14]
+        ], '#B45B39');
+
+        // 4) Khoảng cỏ xanh tròn đặc trưng ở (X = +8, Z = +26, bán kính ~6.5m)
+        ctx.save();
+        ctx.fillStyle = '#6C9B28';
+        ctx.shadowColor = '#6C9B28';
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.ellipse(wx(8), wz(26), ws(6.6), ws(6.2), 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // 5) Đường đất nện sáng bên trái từ (-40, +25) lên (-18, -28) rồi vòng sau D2, D1
+        ctx.save();
+        ctx.strokeStyle = '#C47750';
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = ws(2.6);
+        ctx.beginPath();
+        ctx.moveTo(wx(-42), wz(34));
+        ctx.quadraticCurveTo(wx(-34), wz(10), wx(-26), wz(-10));
+        ctx.quadraticCurveTo(wx(-22), wz(-22), wx(-16), wz(-29));
+        ctx.quadraticCurveTo(wx(-4), wz(-31), wx(12), wz(-32));
+        ctx.stroke();
+        ctx.restore();
+
+        // Lối mòn nhỏ quanh B1 & B3
+        ctx.save();
+        ctx.strokeStyle = '#B96A43';
+        ctx.lineWidth = ws(2.0);
+        ctx.beginPath();
+        ctx.moveTo(wx(14), wz(20));
+        ctx.quadraticCurveTo(wx(20), wz(26), wx(26), wz(22));
+        ctx.stroke();
+        ctx.restore();
+
+        // Chấm nhiễu hạt cát tự nhiên
+        for (let i = 0; i < 3500; i++) {
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255, 240, 215, 0.14)' : 'rgba(145, 92, 52, 0.12)';
+          ctx.fillRect(Math.random() * size, Math.random() * size, 3, 3);
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 8;
+        return tex;
+      }
+
+      const groundMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(160, 160),
+        new THREE.MeshStandardMaterial({ map: createSanctuaryGroundTexture(), roughness: 0.95 })
+      );
+      groundMesh.rotation.x = -Math.PI / 2;
+      groundMesh.receiveShadow = true;
+      scene.add(groundMesh);
+
+      // Cỏ 3D mọc thành cụm lá nhỏ trên các vùng cỏ, không phủ lên sân cát hay công trình.
+      function createGrassTuftGeometry() {
+        const positions = [];
+        const bladeCount = 5;
+        const segments = 4;
+
+        for (let blade = 0; blade < bladeCount; blade++) {
+          const angle = (blade / bladeCount) * Math.PI * 2 + (blade % 2) * 0.28;
+          const dx = Math.cos(angle);
+          const dz = Math.sin(angle);
+          const px = -dz;
+          const pz = dx;
+          const height = 0.72 + (blade % 3) * 0.09;
+
+          for (let segment = 0; segment < segments; segment++) {
+            const t0 = segment / segments;
+            const t1 = (segment + 1) / segments;
+            const w0 = 0.045 * (1 - t0) * (1 - t0) + 0.002;
+            const w1 = 0.045 * (1 - t1) * (1 - t1) + 0.001;
+            const bend0 = t0 * t0 * 0.16;
+            const bend1 = t1 * t1 * 0.16;
+            const center0 = [dx * bend0, height * t0, dz * bend0];
+            const center1 = [dx * bend1, height * t1, dz * bend1];
+            const left0 = [center0[0] + px * w0, center0[1], center0[2] + pz * w0];
+            const right0 = [center0[0] - px * w0, center0[1], center0[2] - pz * w0];
+            const left1 = [center1[0] + px * w1, center1[1], center1[2] + pz * w1];
+            const right1 = [center1[0] - px * w1, center1[1], center1[2] - pz * w1];
+            positions.push(...left0, ...right0, ...left1, ...right0, ...right1, ...left1);
+          }
+        }
+
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geometry.computeVertexNormals();
+        return geometry;
+      }
+
+      function pointInPolygon(x, z, polygon) {
+        let inside = false;
+        for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+          const [xi, zi] = polygon[i];
+          const [xj, zj] = polygon[j];
+          const crosses = (zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi;
+          if (crosses) inside = !inside;
+        }
+        return inside;
+      }
+
+      function distanceToSegment(x, z, ax, az, bx, bz) {
+        const dx = bx - ax;
+        const dz = bz - az;
+        const lengthSq = dx * dx + dz * dz;
+        const t = lengthSq ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / lengthSq)) : 0;
+        return Math.hypot(x - (ax + dx * t), z - (az + dz * t));
+      }
+
+      function createGroundGrass() {
+        const sandB = [[0, -25], [14, -27], [15, -13], [29, -14], [32, 0], [34, 16], [31, 27], [18, 30], [15, 21], [2, 22], [0, 20]];
+        const sandC = [[-16, -24], [0, -24], [0, 25], [-10, 32], [-24, 29], [-24, 10], [-19, -2], [-17, -14]];
+        const walkPath = [[-42, 34], [-37, 20], [-34, 10], [-30, 0], [-26, -10], [-22, -22], [-16, -29], [-4, -31], [12, -32]];
+        const footprints = [
+          [8, -19, 5.1, 9.3], [-11.5, -17.5, 5.2, 9.4], [5, -1.5, 4.2, 3.8],
+          [12.5, -6.5, 3.2, 3.2], [16.5, -7.5, 2.4, 2.4], [24.5, -7.5, 5.4, 6.6],
+          [14, 11, 8.4, 8.4], [23, 7.5, 4.2, 4.0], [28, 18.5, 4.8, 4.8],
+          [22, 33, 3.0, 3.0], [27, 31, 2.8, 2.8], [-10.5, -5.5, 3.6, 3.6],
+          [-4.2, 1.8, 4.4, 5.8], [-15.5, 13.5, 7.0, 8.2],
+          [-26, -3, 3.3, 3.3], [-27, 7.5, 3.2, 3.2], [-30, 14.5, 3.2, 3.2]
+        ];
+        const grassCount = 32000;
+        const mesh = new THREE.InstancedMesh(
+          createGrassTuftGeometry(),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: false, side: THREE.DoubleSide, roughness: 0.88 }),
+          grassCount
+        );
+        const dummy = new THREE.Object3D();
+        const tint = new THREE.Color();
+        let count = 0;
+        let attempts = 0;
+
+        while (count < grassCount && attempts < grassCount * 5) {
+          attempts++;
+          const x = -44 + Math.random() * 88;
+          const z = -43 + Math.random() * 86;
+          const inSandB = pointInPolygon(x, z, sandB);
+          const inSandC = pointInPolygon(x, z, sandC);
+          const inGrassIsland = ((x - 8) / 6.6) ** 2 + ((z - 26) / 6.2) ** 2 < 1;
+          if ((inSandB || inSandC) && !inGrassIsland) continue;
+          if (footprints.some(([cx, cz, hx, hz]) => Math.abs(x - cx) < hx && Math.abs(z - cz) < hz)) continue;
+          let nearPath = false;
+          for (let i = 0; i < walkPath.length - 1; i++) {
+            if (distanceToSegment(x, z, ...walkPath[i], ...walkPath[i + 1]) < 1.65) {
+              nearPath = true;
+              break;
+            }
+          }
+          if (nearPath || (Math.abs(x) < 1.15 && z > -23 && z < 20) || (Math.abs(x + 12) < 8.8 && Math.abs(z - 25) < 0.9)) continue;
+
+          dummy.position.set(x, 0.015, z);
+          dummy.rotation.set(0, Math.random() * Math.PI * 2, 0);
+          const scale = 0.82 + Math.random() * 0.82;
+          dummy.scale.set(scale, 0.48 + Math.random() * 0.82, scale);
+          dummy.updateMatrix();
+          mesh.setMatrixAt(count, dummy.matrix);
+          tint.setHSL(0.255 + Math.random() * 0.09, 0.52 + Math.random() * 0.3, 0.23 + Math.random() * 0.2);
+          mesh.setColorAt(count, tint);
+          count++;
+        }
+
+        mesh.count = count;
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        scene.add(mesh);
+      }
+
+      createGroundGrass();
+      addPathStones();
+
+      // Cụm cỏ 3D nhỏ trên các mặt cỏ của bệ B1.
+      function addGrassPatch(group, centerX, centerZ, width, depth, count) {
+        const tufts = new THREE.InstancedMesh(
+          createGrassTuftGeometry(),
+          new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.88 }),
+          count
+        );
+        const dummy = new THREE.Object3D();
+        const tint = new THREE.Color();
+
+        for (let i = 0; i < count; i++) {
+          dummy.position.set(
+            centerX + (Math.random() - 0.5) * width,
+            3.31,
+            centerZ + (Math.random() - 0.5) * depth
+          );
+          dummy.rotation.set(0, Math.random() * Math.PI * 2, 0);
+          const scale = 0.55 + Math.random() * 0.5;
+          dummy.scale.set(scale, 0.55 + Math.random() * 0.55, scale);
+          dummy.updateMatrix();
+          tufts.setMatrixAt(i, dummy.matrix);
+          tint.setHSL(0.25 + Math.random() * 0.08, 0.55 + Math.random() * 0.25, 0.25 + Math.random() * 0.16);
+          tufts.setColorAt(i, tint);
+        }
+
+        tufts.instanceMatrix.needsUpdate = true;
+        if (tufts.instanceColor) tufts.instanceColor.needsUpdate = true;
+        tufts.castShadow = false;
+        tufts.receiveShadow = true;
+        group.add(tufts);
+      }
+
+      // ---------------------------------------------------------------------
+      // 6. CÁC HÀM DỰNG CÔNG TRÌNH KIẾN TRÚC CHĂM PA CHI TIẾT BÊN NGOÀI
+      // ---------------------------------------------------------------------
+      const clickTargets = [];
+
+      const chamNicheShape = new THREE.Shape();
+      chamNicheShape.moveTo(-0.5, 0);
+      chamNicheShape.lineTo(-0.5, 0.66);
+      chamNicheShape.lineTo(-0.36, 0.66);
+      chamNicheShape.lineTo(-0.36, 0.8);
+      chamNicheShape.lineTo(-0.22, 0.8);
+      chamNicheShape.lineTo(-0.22, 0.92);
+      chamNicheShape.lineTo(0, 1);
+      chamNicheShape.lineTo(0.22, 0.92);
+      chamNicheShape.lineTo(0.22, 0.8);
+      chamNicheShape.lineTo(0.36, 0.8);
+      chamNicheShape.lineTo(0.36, 0.66);
+      chamNicheShape.lineTo(0.5, 0.66);
+      chamNicheShape.lineTo(0.5, 0);
+      chamNicheShape.closePath();
+      const chamNicheGeometry = new THREE.ShapeGeometry(chamNicheShape);
+
+      function registerZone(group, id) {
+        group.traverse(obj => {
+          if (obj.isMesh) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+            obj.userData.zoneId = id;
+            clickTargets.push(obj);
+          }
+        });
+      }
+
+      // Nhà dài Mandapa (D1, D2) với mái tôn bảo tồn gỉ sét – xám bạc
+      function buildMandapa(x, z, id, frontGablePlusZ = false) {
+        const g = new THREE.Group();
+        const w = 7.5, l = 16.5, h = 4.2;
+
+        // Đế giật cấp
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.7, 0.65, l + 0.7), darkBrickMat);
+        plinth.position.y = 0.32;
+        g.add(plinth);
+
+        // Thân tường gạch
+        const body = buildBrickWall(w, h, l);
+        body.position.y = 0.65 + h / 2;
+        g.add(body);
+
+        // Cột ốp dọc nhịp nhàng hai bên hông
+        for (let pz = -6.8; pz <= 6.8; pz += 2.25) {
+          [-w / 2 - 0.12, w / 2 + 0.12].forEach(px => {
+            const pil = new THREE.Mesh(new THREE.BoxGeometry(0.32, h * 0.92, 0.55), darkBrickMat);
+            pil.position.set(px, 0.65 + h * 0.46, pz);
+            g.add(pil);
+          });
+        }
+
+        // Hai đầu hồi gạch giật cấp theo trục Z
+        [-1, 1].forEach(dir => {
+          const gz = dir * (l / 2 + 0.15);
+          const gableBase = buildBrickWall(w * 0.85, 1.4, 0.55);
+          gableBase.position.set(0, 0.65 + h + 0.5, gz);
+          g.add(gableBase);
+
+          const gableTop = buildBrickWall(w * 0.5, 1.1, 0.55);
+          gableTop.position.set(0, 0.65 + h + 1.5, gz);
+          g.add(gableTop);
+
+          // Cửa vòm sâu tối
+          const portal = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.7, 0.5), darkPortalMat);
+          portal.position.set(0, 0.65 + 1.35, gz + dir * 0.08);
+          g.add(portal);
+        });
+
+        // Nếu là D2: đầu hồi mặt +Z nhô trang trí hướng về C2
+        if (frontGablePlusZ) {
+          const porch = new THREE.Mesh(new THREE.BoxGeometry(3.8, 3.8, 1.3), brickMat);
+          porch.position.set(0, 0.65 + 1.9, l / 2 + 0.65);
+          g.add(porch);
+          const porchDoor = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.6, 1.35), darkPortalMat);
+          porchDoor.position.set(0, 0.65 + 1.3, l / 2 + 0.68);
+          g.add(porchDoor);
+        }
+
+        // Mái tôn bảo tồn 2 mái dốc đặc trưng (như ảnh chụp D1, D2)
+        const slopeW = w * 0.58;
+        [-1, 1].forEach(side => {
+          const panel = new THREE.Mesh(new THREE.BoxGeometry(slopeW, 0.14, l + 0.8), roofMetalMat);
+          panel.position.set(side * (w * 0.26), 0.65 + h + 1.05, 0);
+          panel.rotation.z = -side * 0.44;
+          g.add(panel);
+        });
+
+        // Sống nóc mái tôn
+        const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.2, l + 0.85), roofMetalMat);
+        ridge.position.set(0, 0.65 + h + 1.95, 0);
+        g.add(ridge);
+
+        g.position.set(x, 0, z);
+        registerZone(g, id);
+        scene.add(g);
+      }
+
+      // Tháp cổng B2 (mái sụp mở lộ 4 bức tường dày & khoảng trống bên trong)
+      function buildOpenRoofGopura(x, z, id) {
+        const g = new THREE.Group();
+        const w = 5.8, d = 5.2, h = 4.5, t = 1.05;
+
+        const base = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.6, d + 0.6), darkBrickMat);
+        base.position.y = 0.3;
+        g.add(base);
+
+        // 2 tường bên (trái & phải theo X)
+        [-w / 2 + t / 2, w / 2 - t / 2].forEach(wx => {
+          const wall = buildBrickWall(t, h, d);
+          wall.position.set(wx, 0.6 + h / 2, 0);
+          g.add(wall);
+        });
+
+        // 2 tường trước/sau có khoảng cửa mở theo trục Z
+        [-d / 2 + t / 2, d / 2 - t / 2].forEach(wz => {
+          [-1.85, 1.85].forEach(px => {
+            const pier = buildBrickWall(1.7, h * 0.92, t);
+            pier.position.set(px, 0.6 + h * 0.46, wz);
+            g.add(pier);
+          });
+          // Thanh lanh tô trên cửa
+          const lintel = buildBrickWall(2.2, 0.9, t, darkBrickMat);
+          lintel.position.set(0, 0.6 + h * 0.82, wz);
+          g.add(lintel);
+        });
+
+        // Sàn cát bên trong hở mái
+        const inner = new THREE.Mesh(new THREE.BoxGeometry(w - t * 2, 0.15, d - t * 2), sandFloorMat);
+        inner.position.y = 0.68;
+        g.add(inner);
+
+        g.position.set(x, 0, z);
+        registerZone(g, id);
+        scene.add(g);
+      }
+
+      // Tháp B5 (Kosagrha mái cong hình thuyền / yên ngựa đặc trưng)
+      function buildBoatRoofB5(x, z, id) {
+        const g = new THREE.Group();
+        const w = 6.8, l = 9.2, bodyH = 6.2;
+
+        // Bệ giật cấp
+        const b1 = new THREE.Mesh(new THREE.BoxGeometry(w + 1.0, 0.8, l + 1.0), darkBrickMat);
+        b1.position.y = 0.4;
+        g.add(b1);
+        const b2 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.6, l + 0.4), brickMat);
+        b2.position.y = 1.1;
+        g.add(b2);
+
+        // Thân tháp
+        const body = buildBrickWall(w, bodyH, l, agedBrickMat);
+        body.position.y = 1.4 + bodyH / 2;
+        g.add(body);
+
+        // Cột ốp đứng & vòm giả
+        for (let pz = -3.4; pz <= 3.4; pz += 1.7) {
+          [-w / 2 - 0.14, w / 2 + 0.14].forEach(px => {
+            const pil = new THREE.Mesh(new THREE.BoxGeometry(0.32, bodyH * 0.9, 0.55), brickMat);
+            pil.position.set(px, 1.4 + bodyH * 0.45, pz);
+            g.add(pil);
+          });
+        }
+        // Cửa chính mặt -Z
+        const door = new THREE.Mesh(new THREE.BoxGeometry(1.7, 3.0, 0.6), darkPortalMat);
+        door.position.set(0, 1.4 + 1.5, -l / 2 - 0.05);
+        g.add(door);
+
+        // Phần mái vòm cong hình thuyền chạy dọc trục Z
+        const roofBaseY = 1.4 + bodyH;
+        const cornice = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.6, l + 0.6), darkBrickMat);
+        cornice.position.y = roofBaseY + 0.3;
+        g.add(cornice);
+
+        // Tạo hình khối mái cong vòm bằng ExtrudeGeometry
+        const shape = new THREE.Shape();
+        const rw = w * 0.44;
+        const rh = 4.6;
+        shape.moveTo(-rw, 0);
+        shape.quadraticCurveTo(-rw * 0.95, rh * 0.68, 0, rh);
+        shape.quadraticCurveTo(rw * 0.95, rh * 0.68, rw, 0);
+        shape.closePath();
+
+        const extrudeGeo = new THREE.ExtrudeGeometry(shape, {
+          depth: l * 0.88,
+          bevelEnabled: true,
+          bevelThickness: 0.25,
+          bevelSize: 0.2,
+          bevelSegments: 2
+        });
+        extrudeGeo.translate(0, 0, -(l * 0.88) / 2);
+
+        const vault = new THREE.Mesh(extrudeGeo, darkBrickMat);
+        vault.position.y = roofBaseY + 0.55;
+        g.add(vault);
+
+        // Hai đầu hồi vươn nhọn hình mũi thuyền ở -Z và +Z
+        [-1, 1].forEach(dir => {
+          const peak = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.4, 4), brickMat);
+          peak.rotation.y = Math.PI / 4;
+          peak.position.set(0, roofBaseY + rh + 0.6, dir * (l * 0.43));
+          g.add(peak);
+        });
+
+        g.position.set(x, 0, z);
+        registerZone(g, id);
+        scene.add(g);
+      }
+
+      // Tháp chính B1 (Nền móng vuông lớn 14.5x14.5 phủ cỏ xanh + Lòng tháp cát + Bệ Linga-Yoni + Tiền sảnh bậc thang)
+      function buildB1RuinedPlatform(x, z, id) {
+        const g = new THREE.Group();
+        const outer = 14.5;
+
+        // Tầng đế đá sa thạch & gạch giật cấp bên ngoài
+        const step1 = buildBrickWall(outer + 1.2, 0.8, outer + 1.2);
+        step1.position.y = 0.4;
+        g.add(step1);
+
+        const step2 = buildBrickWall(outer, 1.2, outer);
+        step2.position.y = 1.4;
+        g.add(step2);
+
+        // 4 cạnh tường móng rộng phủ cỏ xanh tươi phía trên, để trống lòng tháp 4.5 x 4.5 ở giữa
+        const wallW = 4.6;
+        const wallH = 1.1;
+        const topY = 2.0;
+
+        // Bắc/Nam (-Z/+Z)
+        [-1, 1].forEach(dir => {
+          const brickBand = buildBrickWall(outer - 0.8, wallH, wallW);
+          brickBand.position.set(0, topY + wallH / 2, dir * (outer / 2 - wallW / 2 - 0.3));
+          g.add(brickBand);
+
+          const grassCap = new THREE.Mesh(new THREE.BoxGeometry(outer - 1.2, 0.22, wallW - 0.4), grassTopMat);
+          grassCap.position.set(0, topY + wallH + 0.08, dir * (outer / 2 - wallW / 2 - 0.3));
+          g.add(grassCap);
+          addGrassPatch(g, 0, dir * (outer / 2 - wallW / 2 - 0.3), outer - 1.5, wallW - 0.8, 900);
+        });
+
+        // Tây/Đông (-X/+X)
+        [-1, 1].forEach(dir => {
+          const brickBand = buildBrickWall(wallW, wallH, 5.2);
+          brickBand.position.set(dir * (outer / 2 - wallW / 2 - 0.3), topY + wallH / 2, 0);
+          g.add(brickBand);
+
+          const grassCap = new THREE.Mesh(new THREE.BoxGeometry(wallW - 0.4, 0.22, 4.8), grassTopMat);
+          grassCap.position.set(dir * (outer / 2 - wallW / 2 - 0.3), topY + wallH + 0.08, 0);
+          g.add(grassCap);
+          addGrassPatch(g, dir * (outer / 2 - wallW / 2 - 0.3), 0, wallW - 0.8, 4.0, 270);
+        });
+
+        // Sàn cát sáng trong lòng tháp 4.5 x 4.5
+        const sanctumFloor = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.2, 4.6), sandFloorMat);
+        sanctumFloor.position.y = 2.05;
+        g.add(sanctumFloor);
+
+        // Bệ thờ Linga - Yoni bằng đá sa thạch xám chính giữa
+        const yoni = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.7, 1.7), sandstoneMat);
+        yoni.position.y = 2.5;
+        g.add(yoni);
+        const linga = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.3, 1.0, 12), sandstoneMat);
+        linga.position.y = 3.2;
+        g.add(linga);
+
+        // Tiền sảnh bậc thang phía -Z (Z = +1.5 đến +4.5 theo tọa độ thế giới => local z = -9.5 đến -6.5)
+        for (let s = 0; s < 5; s++) {
+          const st = new THREE.Mesh(new THREE.BoxGeometry(4.6 - s * 0.2, 0.4, 0.8), sandstoneMat);
+          st.position.set(0, 0.2 + s * 0.38, -7.2 - (4 - s) * 0.65);
+          g.add(st);
+        }
+        // Hai hàng đá đa giác xám nứt dọc lối vào tiền sảnh
+        [-3.0, 3.0].forEach(px => {
+          for (let pz = -7.6; pz >= -10.2; pz -= 1.2) {
+            const stone = new THREE.Mesh(ruggedRockGeometry, crackedRockMat);
+            const size = 0.62 + Math.random() * 0.22;
+            stone.position.set(px + (Math.random() - 0.5) * 0.16, 0.32, pz + (Math.random() - 0.5) * 0.16);
+            stone.scale.set(size * (0.9 + Math.random() * 0.45), 0.34 + Math.random() * 0.16, size * (0.85 + Math.random() * 0.4));
+            stone.rotation.set((Math.random() - 0.5) * 0.28, Math.random() * Math.PI, (Math.random() - 0.5) * 0.28);
+            stone.castShadow = true;
+            stone.receiveShadow = true;
+            g.add(stone);
+          }
+        });
+
+        g.position.set(x, 0, z);
+        registerZone(g, id);
+        scene.add(g);
+      }
+
+      // Tháp nhiều tầng Kalan (dùng cho B3, C1, C2, C3)
+      function buildMultiTierKalan(opts) {
+        const { x, z, w, d, h, tiers = 3, id, vestibuleDirZ = 0, mat = brickMat } = opts;
+        const g = new THREE.Group();
+
+        const base = new THREE.Mesh(new THREE.BoxGeometry(w + 0.9, 0.9, d + 0.9), darkBrickMat);
+        base.position.y = 0.45;
+        g.add(base);
+
+        const bodyH = h * 0.54;
+        const body = buildBrickWall(w, bodyH, d, agedBrickMat);
+        body.position.y = 0.9 + bodyH / 2;
+        g.add(body);
+
+        // Vertical pilasters and recessed false doors break up the bare brick faces.
+        [-1, 1].forEach(sx => {
+          [-1, 1].forEach(sz => {
+            const pilaster = new THREE.Mesh(
+              new THREE.BoxGeometry(0.48, bodyH * 0.92, 0.42),
+              agedBrickAccentMat
+            );
+            pilaster.position.set(sx * (w / 2 - 0.04), 0.9 + bodyH * 0.46, sz * (d / 2 - 0.04));
+            g.add(pilaster);
+          });
+        });
+
+        const nicheWidth = Math.min(0.86, w * 0.13);
+        const nicheHeight = bodyH * 0.42;
+        const nicheY = 0.9 + bodyH * 0.16;
+        const addNiche = (nx, nz, rotationY = 0) => {
+          const niche = new THREE.Mesh(chamNicheGeometry, darkPortalMat);
+          niche.position.set(nx, nicheY, nz);
+          niche.rotation.y = rotationY;
+          niche.scale.set(nicheWidth, nicheHeight, 1);
+          g.add(niche);
+        };
+        [-1, 1].forEach(side => {
+          if (vestibuleDirZ >= 0) addNiche(side * w * 0.28, -d / 2 - 0.025);
+          addNiche(side * w * 0.28, d / 2 + 0.025, Math.PI);
+          addNiche(-w / 2 - 0.025, side * d * 0.25, -Math.PI / 2);
+          addNiche(w / 2 + 0.025, side * d * 0.25, Math.PI / 2);
+        });
+
+        // Tiền sảnh nhô ra nếu có (ví dụ C1 nhô về -Z hướng về C2)
+        if (vestibuleDirZ !== 0) {
+          const vest = new THREE.Mesh(new THREE.BoxGeometry(w * 0.58, bodyH * 0.82, 2.2), mat);
+          vest.position.set(0, 0.9 + bodyH * 0.41, vestibuleDirZ * (d / 2 + 0.9));
+          g.add(vest);
+          const door = new THREE.Mesh(new THREE.BoxGeometry(1.7, bodyH * 0.58, 2.3), darkPortalMat);
+          door.position.set(0, 0.9 + bodyH * 0.29, vestibuleDirZ * (d / 2 + 0.95));
+          g.add(door);
+        } else {
+          const door = new THREE.Mesh(chamNicheGeometry, darkPortalMat);
+          door.position.set(0, 0.9, -d / 2 - 0.05);
+          door.scale.set(1.4, bodyH * 0.56, 1);
+          g.add(door);
+        }
+
+        // Các tầng mái giật cấp + 4 tháp góc
+        let curY = 0.9 + bodyH;
+        let curW = w * 0.84;
+        let curD = d * 0.84;
+        const tierH = (h * 0.36) / tiers;
+
+        for (let t = 0; t < tiers; t++) {
+          const tier = buildBrickWall(curW, tierH, curD, agedBrickMat);
+          tier.position.y = curY + tierH / 2;
+          g.add(tier);
+
+          const cSize = Math.min(curW, curD) * 0.16;
+          [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+            const turret = new THREE.Mesh(new THREE.ConeGeometry(cSize, tierH * 0.85, 4), darkBrickMat);
+            turret.rotation.y = Math.PI / 4;
+            turret.position.set(
+              sx * (curW / 2 - cSize * 0.2),
+              curY + tierH * 0.7,
+              sz * (curD / 2 - cSize * 0.2)
+            );
+            g.add(turret);
+          });
+
+          curY += tierH;
+          curW *= 0.84;
+          curD *= 0.84;
+        }
+
+        // Chóp đỉnh cổ kính
+        const crown = new THREE.Mesh(new THREE.ConeGeometry(Math.min(curW, curD) * 0.48, h * 0.12, 4), darkBrickMat);
+        crown.rotation.y = Math.PI / 4;
+        crown.position.y = curY + h * 0.05;
+        g.add(crown);
+
+        g.position.set(x, 0, z);
+        registerZone(g, id);
+        scene.add(g);
+      }
+
+      // Phế tích tháp nhỏ / nền móng gạch vỡ (B4, B6, B7, C4, C5, C6)
+      function buildRuinShrine(opts) {
+        const { x, z, w, d, h, id, style = 'hollow' } = opts;
+        const g = new THREE.Group();
+
+        const base = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.5, d + 0.4), darkBrickMat);
+        base.position.y = 0.25;
+        g.add(base);
+
+        if (style === 'hollow') {
+          // 4 tường thấp rỗng giữa (C4, C6)
+          const t = 0.75;
+          [-d / 2 + t / 2, d / 2 - t / 2].forEach(wz => {
+            const wall = buildBrickWall(w, h, t);
+            wall.position.set(0, 0.5 + h / 2, wz);
+            g.add(wall);
+          });
+          [-w / 2 + t / 2, w / 2 - t / 2].forEach(wx => {
+            const wall = buildBrickWall(t, h * 0.88, d - t * 2);
+            wall.position.set(wx, 0.5 + h * 0.44, 0);
+            g.add(wall);
+          });
+        } else if (style === 'u-shape') {
+          // Hình chữ U mở 1 mặt (C5)
+          const t = 0.8;
+          const back = buildBrickWall(w, h, t);
+          back.position.set(0, 0.5 + h / 2, -d / 2 + t / 2);
+          g.add(back);
+          [-w / 2 + t / 2, w / 2 - t / 2].forEach(wx => {
+            const side = buildBrickWall(t, h * 0.85, d);
+            side.position.set(wx, 0.5 + h * 0.42, 0);
+            g.add(side);
+          });
+        } else {
+          // Khối gạch vỡ đỉnh nhấp nhô (B4, B6, B7)
+          const main = buildBrickWall(w, h * 0.75, d);
+          main.position.y = 0.5 + h * 0.375;
+          g.add(main);
+          const fragments = Math.max(4, Math.ceil(w / 0.7));
+          for (let i = 0; i < fragments; i++) {
+            const fragmentW = w * (0.12 + Math.random() * 0.18);
+            const fragmentH = h * (0.12 + Math.random() * 0.22);
+            const fragmentD = d * (0.18 + Math.random() * 0.3);
+            const fragment = buildBrickWall(fragmentW, fragmentH, fragmentD, agedBrickMat);
+            fragment.position.set(
+              (Math.random() - 0.5) * w * 0.82,
+              0.5 + h * 0.75 + fragmentH / 2,
+              (Math.random() - 0.5) * d * 0.55
+            );
+            g.add(fragment);
+          }
+        }
+
+        g.position.set(x, 0, z);
+        registerZone(g, id);
+        scene.add(g);
+      }
+
+      // ---------------------------------------------------------------------
+      // 7. ĐẶT TOÀN BỘ CÔNG TRÌNH THEO ĐÚNG TỌA ĐỘ ẢNH GỐC
+      // ---------------------------------------------------------------------
+
+      // 1) TƯỜNG NGĂN TRUNG TÂM (X = 0, Z = -23 đến +20, có 2 khe đi qua gần Z = -10 và Z = -4)
+      const wallGroup = new THREE.Group();
+      [
+        [-23, -11.2],
+        [-8.8, -5.2],
+        [-2.8, 20.0]
+      ].forEach(([z1, z2]) => {
+        const len = z2 - z1;
+        const seg = buildBrickWall(0.95, 1.1, len, agedBrickMat);
+        seg.position.set(0, 0.55, (z1 + z2) / 2);
+        wallGroup.add(seg);
+      });
+
+      // Đá vỡ đa diện xám xếp dọc hai bên tường ngăn Khu B – C.
+      for (let wz = -18; wz <= 16; wz += 2.3) {
+        if (Math.abs(wz + 10) < 1.5 || Math.abs(wz + 4) < 1.5) continue;
+        [-2.0, 2.0].forEach(wx => {
+          const size = 0.48 + Math.random() * 0.32;
+          const height = 0.24 + Math.random() * 0.2;
+          const stone = new THREE.Mesh(ruggedRockGeometry, crackedRockMat);
+          stone.position.set(
+            wx + (Math.random() - 0.5) * 0.3,
+            height * 0.82,
+            wz + (Math.random() - 0.5) * 0.35
+          );
+          stone.scale.set(
+            size * (0.85 + Math.random() * 0.65),
+            height,
+            size * (0.9 + Math.random() * 0.8)
+          );
+          stone.rotation.set(
+            (Math.random() - 0.5) * 0.35,
+            Math.random() * Math.PI,
+            (Math.random() - 0.5) * 0.35
+          );
+          stone.castShadow = true;
+          stone.receiveShadow = true;
+          wallGroup.add(stone);
+        });
+      }
+
+      // Đoạn tường bao thấp ở cạnh dưới-phải quảng trường Khu C (Z = +25, X = -20 đến -4)
+      const southWall = buildBrickWall(16, 0.85, 0.85, agedBrickMat);
+      southWall.position.set(-12, 0.42, 25);
+      wallGroup.add(southWall);
+
+      registerZone(wallGroup, 'WALL');
+      scene.add(wallGroup);
+
+      // 2) KHU B (X > 0)
+      buildMandapa(8, -19, 'D1', false);
+
+      // Nền móng mờ phủ cỏ sau D1 tại (18, -22)
+      const faintFound = new THREE.Group();
+      const curbMat = new THREE.MeshStandardMaterial({ color: 0x5B6E2A, roughness: 0.95 });
+      [[-3.75, 0, 0.5, 12], [3.75, 0, 0.5, 12], [0, -6, 7.5, 0.5], [0, 6, 7.5, 0.5]].forEach(([ox, oz, bw, bd]) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.22, bd), curbMat);
+        m.position.set(18 + ox, 0.11, -22 + oz);
+        faintFound.add(m);
+      });
+      scene.add(faintFound);
+
+      buildOpenRoofGopura(5, -1.5, 'B2');
+      buildRuinShrine({ x: 12.5, z: -6.5, w: 4.5, d: 4.5, h: 3.8, id: 'B6', style: 'jagged' });
+      buildRuinShrine({ x: 16.5, z: -7.5, w: 2.8, d: 2.8, h: 4.8, id: 'B7', style: 'jagged' });
+      buildBoatRoofB5(24.5, -7.5, 'B5');
+      buildB1RuinedPlatform(14, 11, 'B1');
+      buildRuinShrine({ x: 23, z: 7.5, w: 5.0, d: 4.5, h: 2.9, id: 'B4', style: 'jagged' });
+      buildMultiTierKalan({ x: 28, z: 18.5, w: 6.4, d: 6.4, h: 12.2, tiers: 3, id: 'B3', mat: darkBrickMat });
+
+      // Phế tích nhỏ trong cỏ góc dưới-phải
+      buildRuinShrine({ x: 22, z: 33, w: 3.2, d: 3.2, h: 1.1, id: 'B4', style: 'hollow' });
+      buildRuinShrine({ x: 27, z: 31, w: 2.8, d: 2.8, h: 1.2, id: 'B4', style: 'hollow' });
+
+      // 3) KHU C (X < 0)
+      buildMandapa(-11.5, -17.5, 'D2', true);
+      buildMultiTierKalan({ x: -10.5, z: -5.5, w: 4.6, d: 4.6, h: 7.0, tiers: 2, id: 'C2' });
+      buildMultiTierKalan({ x: -4.2, z: 1.8, w: 5.6, d: 8.4, h: 7.6, tiers: 2, id: 'C3' });
+      buildMultiTierKalan({ x: -15.5, z: 13.5, w: 9.5, d: 12.5, h: 11.8, tiers: 3, id: 'C1', vestibuleDirZ: -1 });
+
+      buildRuinShrine({ x: -26, z: -3, w: 4.8, d: 4.8, h: 1.4, id: 'C4', style: 'hollow' });
+      buildRuinShrine({ x: -27, z: 7.5, w: 4.5, d: 4.8, h: 2.2, id: 'C5', style: 'u-shape' });
+      buildRuinShrine({ x: -30, z: 14.5, w: 4.5, d: 4.5, h: 1.7, id: 'C6', style: 'hollow' });
+
+      // ---------------------------------------------------------------------
+      // 8. RỪNG CÂY NHIỆT ĐỚI DÀY ĐẶC BAO QUANH CHU VI (NHƯ ẢNH CHỤP)
+      // ---------------------------------------------------------------------
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x493727, roughness: 0.96 });
+      const branchMat = new THREE.MeshStandardMaterial({ color: 0x55402c, roughness: 0.96 });
+      const leafMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.88,
+        side: THREE.DoubleSide,
+        vertexColors: false
+      });
+      const fruitMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62 });
+
+      function createLeafGeometry() {
+        const positions = [];
+        const rows = [
+          [0, 0], [0.25, 0.12], [0.52, 0.19], [0.78, 0.12], [1, 0]
+        ];
+        for (let i = 0; i < rows.length - 1; i++) {
+          const [y0, w0] = rows[i];
+          const [y1, w1] = rows[i + 1];
+          const z0 = Math.sin(y0 * Math.PI) * 0.035;
+          const z1 = Math.sin(y1 * Math.PI) * 0.035;
+          const left0 = [-w0, y0, 0];
+          const ridge0 = [0, y0, z0];
+          const right0 = [w0, y0, 0];
+          const left1 = [-w1, y1, 0];
+          const ridge1 = [0, y1, z1];
+          const right1 = [w1, y1, 0];
+          positions.push(
+            ...left0, ...ridge0, ...left1, ...ridge0, ...ridge1, ...left1,
+            ...ridge0, ...right0, ...ridge1, ...right0, ...right1, ...ridge1
+          );
+        }
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geometry.computeVertexNormals();
+        return geometry;
+      }
+
+      const leafGeometry = createLeafGeometry();
+      const fruitGeometry = new THREE.SphereGeometry(0.11, 7, 6);
+
+      function addTropicalTree(x, z, scale = 1.0, bright = false) {
+        const g = new THREE.Group();
+        const trunkHeight = 4.4;
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.34, trunkHeight, 8), trunkMat);
+        trunk.position.y = trunkHeight / 2;
+        trunk.castShadow = true;
+        trunk.receiveShadow = true;
+        g.add(trunk);
+
+        // Branches split from the upper trunk and spread through the canopy.
+        const branchGeometry = new THREE.CylinderGeometry(0.58, 1, 1, 6);
+        const branchCount = 30;
+        const branches = new THREE.InstancedMesh(branchGeometry, branchMat, branchCount);
+        const dummy = new THREE.Object3D();
+        let branchIndex = 0;
+                  for (let i = 0; i < 15; i++) {
+          const angle = (i / 15) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
+          const reach = 1.6 + Math.random() * 1.8;
+          const startY = 2.1 + Math.random() * 1.4;
+          const tip = new THREE.Vector3(
+            Math.cos(angle) * reach,
+            4.1 + Math.random() * 1.7,
+            Math.sin(angle) * reach
+          );
+          const start = new THREE.Vector3(Math.cos(angle) * 0.12, startY, Math.sin(angle) * 0.12);
+          const middle = start.clone().lerp(tip, 0.58);
+          [
+            [start, middle, 0.16 + Math.random() * 0.07],
+            [middle, tip, 0.09 + Math.random() * 0.055]
+          ].forEach(([a, b, radius]) => {
+            const direction = b.clone().sub(a);
+            dummy.position.copy(a).add(b).multiplyScalar(0.5);
+            dummy.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.clone().normalize());
+            dummy.scale.set(radius, direction.length(), radius);
+            dummy.updateMatrix();
+            branches.setMatrixAt(branchIndex++, dummy.matrix);
+          });
+        }
+        branches.count = branchIndex;
+        branches.instanceMatrix.needsUpdate = true;
+        branches.castShadow = true;
+        g.add(branches);
+
+        // Many individually oriented leaves form an irregular, layered canopy.
+        const leafCount = 620;
+        const leaves = new THREE.InstancedMesh(leafGeometry, leafMat, leafCount);
+        const tint = new THREE.Color();
+        for (let i = 0; i < leafCount; i++) {
+          let px, py, pz;
+          do {
+            px = (Math.random() * 2 - 1) * 4.0;
+            py = (Math.random() * 2 - 1) * 2.35;
+            pz = (Math.random() * 2 - 1) * 3.35;
+          } while ((px * px) / 16 + (py * py) / 5.52 + (pz * pz) / 11.22 > 1);
+
+          dummy.position.set(px, 5.35 + py, pz);
+          dummy.rotation.set(
+            -0.8 + Math.random() * 1.5,
+            Math.random() * Math.PI * 2,
+            -0.75 + Math.random() * 1.5
+          );
+          const leafLength = 0.42 + Math.random() * 0.42;
+          dummy.scale.set(0.9 + Math.random() * 0.65, leafLength, 0.8 + Math.random() * 0.4);
+          dummy.updateMatrix();
+          leaves.setMatrixAt(i, dummy.matrix);
+          tint.setHSL(
+            bright ? 0.245 + Math.random() * 0.06 : 0.23 + Math.random() * 0.09,
+            0.48 + Math.random() * 0.32,
+            bright ? 0.36 + Math.random() * 0.16 : 0.25 + Math.random() * 0.16
+          );
+          leaves.setColorAt(i, tint);
+        }
+        leaves.instanceMatrix.needsUpdate = true;
+        if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true;
+        leaves.castShadow = true;
+        leaves.receiveShadow = true;
+        g.add(leaves);
+
+        // Small, occasional golden fruit adds natural color without crowding the foliage.
+        const fruitCount = 12;
+        const fruits = new THREE.InstancedMesh(fruitGeometry, fruitMat, fruitCount);
+        for (let i = 0; i < fruitCount; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const radius = 2.5 + Math.random() * 1.1;
+          dummy.position.set(
+            Math.cos(angle) * radius,
+            4.0 + Math.random() * 2.3,
+            Math.sin(angle) * radius * 0.82
+          );
+          const fruitScale = 0.55 + Math.random() * 0.55;
+          dummy.scale.set(fruitScale, fruitScale * 1.2, fruitScale);
+          dummy.rotation.set(Math.random(), Math.random() * Math.PI * 2, Math.random());
+          dummy.updateMatrix();
+          fruits.setMatrixAt(i, dummy.matrix);
+          tint.setHSL(0.09 + Math.random() * 0.04, 0.78, 0.43 + Math.random() * 0.16);
+          fruits.setColorAt(i, tint);
+        }
+        fruits.instanceMatrix.needsUpdate = true;
+        if (fruits.instanceColor) fruits.instanceColor.needsUpdate = true;
+        g.add(fruits);
+
+        g.scale.setScalar(scale);
+        g.position.set(x, 0, z);
+        scene.add(g);
+      }
+
+      // Cây tán rộng xanh nắng nổi bật ở lối vào góc trên trái (-18, -32)
+      addTropicalTree(-18, -32, 1.9, true);
+
+      // Rừng cây dày viền phía trên (Z < -30)
+      for (let tx = -42; tx <= 44; tx += 6.2) {
+        addTropicalTree(tx + (Math.random() - 0.5) * 2.5, -33 - Math.random() * 14, 1.2 + Math.random() * 0.7);
+      }
+
+      // Rừng cây dày viền toàn bộ cạnh phải (X > +33, uốn sau B5 và B3)
+      for (let tz = -30; tz <= 36; tz += 6.0) {
+        addTropicalTree(35 + Math.random() * 14, tz + (Math.random() - 0.5) * 2.5, 1.2 + Math.random() * 0.8);
+      }
+
+      // Cụm cây rải rác ở góc xa trái-trên và dưới-phải
+      [[-36, -24, 1.5], [-42, -16, 1.4], [-38, -32, 1.6], [34, 34, 1.4], [18, 40, 1.5]].forEach(([x, z, s]) => {
+        addTropicalTree(x, z, s);
+      });
+
+      // ---------------------------------------------------------------------
+      // 9. DU KHÁCH NHỎ TẠO CẢM GIÁC TỶ LỆ (TẮT MẶC ĐỊNH, BẬT TRONG UI)
+      // ---------------------------------------------------------------------
+      const visitorsGroup = new THREE.Group();
+      visitorsGroup.visible = false;
+      const visitorColors = [0xE63946, 0xF4A261, 0x457B9D, 0xF1FAEE, 0x2A9D8F];
+      const visitorTracks = [];
+
+      const walkPaths = [
+        [new THREE.Vector3(-16, 0, -24), new THREE.Vector3(-2, 0, -10), new THREE.Vector3(6, 0, 4)],
+        [new THREE.Vector3(4, 0, -14), new THREE.Vector3(16, 0, -2), new THREE.Vector3(20, 0, 18)],
+        [new THREE.Vector3(-14, 0, -10), new THREE.Vector3(-8, 0, 8), new THREE.Vector3(-8, 0, 22)]
+      ];
+
+      walkPaths.forEach((pts, pIdx) => {
+        const curve = new THREE.CatmullRomCurve3(pts);
+        for (let i = 0; i < 4; i++) {
+          const person = new THREE.Group();
+          const body = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.18, 0.22, 1.15, 6),
+            new THREE.MeshStandardMaterial({ color: visitorColors[(pIdx * 3 + i) % visitorColors.length] })
+          );
+          body.position.y = 0.6;
+          body.castShadow = true;
+          person.add(body);
+          const head = new THREE.Mesh(
+            new THREE.SphereGeometry(0.16, 6, 6),
+            new THREE.MeshStandardMaterial({ color: 0xF2C9A0 })
+          );
+          head.position.y = 1.32;
+          person.add(head);
+          visitorsGroup.add(person);
+          visitorTracks.push({ mesh: person, curve, offset: i * 0.24, speed: 0.015 + Math.random() * 0.01 });
+        }
+      });
+      scene.add(visitorsGroup);
+
+      // ---------------------------------------------------------------------
+      // 10. NHÃN 3D NỔI, CLICK RAYCASTING & ĐIỀU KHIỂN GIAO DIỆN
+      // ---------------------------------------------------------------------
+      const labelsLayer = document.getElementById('labels-layer');
+      const labelNodes = [];
+      let showLabels = true;
+
+      Object.values(STRUCTURES).forEach(st => {
+        if (st.id === 'WALL') return;
+        const el = document.createElement('div');
+        el.className = 'label-3d';
+        el.innerHTML = `<div class="label-pill"><span class="label-dot"></span><span>${st.code}</span></div>`;
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          showInfo(st.id);
+        });
+        labelsLayer.appendChild(el);
+        labelNodes.push({ el, pos: new THREE.Vector3(...st.labelPos) });
+      });
+
+      const infoCard = document.getElementById('info-card');
+      const infoType = document.getElementById('info-type');
+      const infoName = document.getElementById('info-name');
+      const infoContent = document.getElementById('info-content');
+
+      function showInfo(id) {
+        const st = STRUCTURES[id];
+        if (!st) return;
+        infoType.textContent = st.type;
+        infoName.textContent = st.name;
+        infoContent.innerHTML = `
+          <p>${st.desc}</p>
+          <div class="p-3 rounded-xl bg-[#A83E24]/25 border border-[#D0A85C]/30">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-[#E8C784] mb-1">✨ Điểm nổi bật</p>
+            <p class="text-xs leading-relaxed">${st.note}</p>
+          </div>
+        `;
+        infoCard.classList.remove('translate-x-[120%]', 'opacity-0', 'pointer-events-none');
+      }
+
+      document.getElementById('btn-close-info').addEventListener('click', () => {
+        infoCard.classList.add('translate-x-[120%]', 'opacity-0', 'pointer-events-none');
+      });
+
+      // Chuyển góc camera mượt mà
+      let camAnim = null;
+      function flyToPreset(key) {
+        const p = CAM_PRESETS[key];
+        if (!p) return;
+        document.querySelectorAll('.cam-btn').forEach(b => b.classList.toggle('active', b.dataset.cam === key));
+        camAnim = {
+          sPos: camera.position.clone(),
+          ePos: new THREE.Vector3(...p.pos),
+          sTgt: controls.target.clone(),
+          eTgt: new THREE.Vector3(...p.target),
+          t: 0
+        };
+      }
+
+      document.querySelectorAll('.cam-btn').forEach(btn => {
+        btn.addEventListener('click', () => flyToPreset(btn.dataset.cam));
+      });
+
+      // Chuyển đổi chế độ ánh sáng
+      function setMood(mood) {
+        document.querySelectorAll('.mood-btn').forEach(b => b.classList.toggle('active', b.dataset.mood === mood));
+        if (mood === 'afternoon') {
+          scene.background.setHex(0x9cb38e);
+          scene.fog.color.setHex(0x8ea37e);
+          scene.fog.density = 0.0032;
+          sunLight.color.setHex(0xffe1a8);
+          sunLight.intensity = 1.95;
+          sunLight.position.set(-65, 78, -25);
+          hemiLight.color.setHex(0xfff4d9);
+          hemiLight.intensity = 0.68;
+        } else if (mood === 'sunset') {
+          scene.background.setHex(0x4b2f24);
+          scene.fog.color.setHex(0x4b2f24);
+          scene.fog.density = 0.0046;
+          sunLight.color.setHex(0xff9642);
+          sunLight.intensity = 1.75;
+          sunLight.position.set(-75, 28, -20);
+          hemiLight.color.setHex(0xffc994);
+          hemiLight.intensity = 0.52;
+        } else if (mood === 'dawn') {
+          scene.background.setHex(0x8ba3b5);
+          scene.fog.color.setHex(0x97aebf);
+          scene.fog.density = 0.0062;
+          sunLight.color.setHex(0xfff5e2);
+          sunLight.intensity = 1.45;
+          sunLight.position.set(60, 42, -45);
+          hemiLight.color.setHex(0xd9eeff);
+          hemiLight.intensity = 0.85;
+        }
+      }
+      document.querySelectorAll('.mood-btn').forEach(btn => {
+        btn.addEventListener('click', () => setMood(btn.dataset.mood));
+      });
+
+      // Bật/tắt nhãn, du khách, HUD
+      document.getElementById('btn-labels').addEventListener('click', (e) => {
+        showLabels = !showLabels;
+        e.currentTarget.classList.toggle('active', showLabels);
+        labelsLayer.style.display = showLabels ? 'block' : 'none';
+      });
+
+      document.getElementById('btn-visitors').addEventListener('click', (e) => {
+        visitorsGroup.visible = !visitorsGroup.visible;
+        e.currentTarget.classList.toggle('active', visitorsGroup.visible);
+      });
+
+      document.getElementById('btn-hud').addEventListener('click', () => {
+        const hidden = document.body.classList.toggle('hud-hidden');
+        document.getElementById('hud-label').textContent = hidden ? 'Hiện giao diện' : 'Ẩn giao diện';
+      });
+
+      // Click trực tiếp vào công trình 3D
+      const raycaster = new THREE.Raycaster();
+      const mouse = new THREE.Vector2();
+      let downPt = { x: 0, y: 0 };
+
+      renderer.domElement.addEventListener('pointerdown', e => {
+        downPt = { x: e.clientX, y: e.clientY };
+      });
+      renderer.domElement.addEventListener('pointerup', e => {
+        if (Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y) > 6) return;
+        mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        const hits = raycaster.intersectObjects(clickTargets, false);
+        if (hits.length > 0 && hits[0].object.userData.zoneId) {
+          showInfo(hits[0].object.userData.zoneId);
+        }
+      });
+
+      // ---------------------------------------------------------------------
+      // 11. VÒNG LẶP RENDER 60FPS & RESIZE
+      // ---------------------------------------------------------------------
+      const clock = new THREE.Clock();
+      const proj = new THREE.Vector3();
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const elapsed = clock.getElapsedTime();
+
+        if (camAnim) {
+          camAnim.t = Math.min(1, camAnim.t + 0.028);
+          const ease = 1 - Math.pow(1 - camAnim.t, 3);
+          camera.position.lerpVectors(camAnim.sPos, camAnim.ePos, ease);
+          controls.target.lerpVectors(camAnim.sTgt, camAnim.eTgt, ease);
+          if (camAnim.t >= 1) camAnim = null;
+        }
+
+        controls.update();
+
+        // Cập nhật du khách đi bộ nếu bật
+        if (visitorsGroup.visible) {
+          visitorTracks.forEach(v => {
+            const u = (elapsed * v.speed + v.offset) % 1;
+            const p = v.curve.getPointAt(u);
+            v.mesh.position.set(p.x, 0, p.z);
+          });
+        }
+
+        // Cập nhật vị trí nhãn 3D
+        if (showLabels) {
+          const w = window.innerWidth;
+          const h = window.innerHeight;
+          labelNodes.forEach(n => {
+            proj.copy(n.pos).project(camera);
+            if (proj.z < 1) {
+              n.el.style.left = `${(proj.x * 0.5 + 0.5) * w}px`;
+              n.el.style.top = `${(-proj.y * 0.5 + 0.5) * h}px`;
+              n.el.style.display = 'block';
+            } else {
+              n.el.style.display = 'none';
+            }
+          });
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      window.onload = function () {
+        animate();
+        setTimeout(() => {
+          const loader = document.getElementById('loader');
+          loader.style.opacity = '0';
+          setTimeout(() => loader.remove(), 700);
+        }, 450);
+      };
+    })();
+  </script>
+</body>
+</html>
